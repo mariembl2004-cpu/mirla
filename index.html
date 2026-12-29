@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mirla | متجر الأحذية</title>
+<style>
+:root{--ink:#14110f;--soft:#6b625a;--beige:#f6f1e9;--line:#e8e0d4;--accent:#9c7446}
+*{box-sizing:border-box}html{scroll-behavior:smooth}[hidden]{display:none!important}
+body{margin:0;font-family:"Segoe UI",Tahoma,system-ui,sans-serif;color:var(--ink);line-height:1.7;background:#fff}
+.wrap{width:min(1140px,92%);margin:auto}
+header{position:sticky;top:0;background:#fffffff2;border-bottom:1px solid var(--line);z-index:5}
+header .wrap{display:flex;justify-content:space-between;align-items:center;height:66px;gap:10px}
+.logo{font-size:1.7rem;font-weight:800;color:inherit;text-decoration:none}.logo b{color:var(--accent)}
+nav{display:flex;gap:18px;align-items:center}nav a{color:var(--soft);text-decoration:none;font-weight:600}
+.hero{background:var(--beige);text-align:center;padding:64px 0}.hero h1{font-size:clamp(1.9rem,5vw,3.2rem);margin:0 0 8px}
+h2{text-align:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:22px;padding-bottom:56px}
+.card{border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.card img{width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--beige)}
+.card div{padding:14px;display:flex;flex-direction:column;gap:8px;flex:1}.card h3{margin:0;font-size:1rem}
+.price{color:var(--accent);font-weight:800}.chips{display:flex;flex-wrap:wrap;gap:4px;flex:1;align-content:start}
+.chips span{font-size:.75rem;border:1px solid var(--line);border-radius:6px;padding:0 7px}
+button,input,select{font:inherit}
+.btn{background:var(--ink);color:#fff;border:1px solid var(--ink);border-radius:10px;padding:10px 18px;font-weight:700;cursor:pointer}
+.btn:disabled{opacity:.6}.ghost{background:#fff;color:var(--ink);border-color:var(--line)}
+footer{background:var(--ink);color:#ddd;text-align:center;padding:28px}footer button{background:none;border:0;color:#bbb;text-decoration:underline;cursor:pointer}
+dialog{border:0;border-radius:20px;width:min(640px,94vw);max-height:92vh;padding:22px}dialog::backdrop{background:#0008}
+.x{float:left;border:1px solid var(--line);background:#fff;border-radius:50%;width:36px;height:36px;cursor:pointer}
+form{display:grid;grid-template-columns:1fr 1fr;gap:12px}.full{grid-column:1/-1}
+label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;font-weight:700;min-width:0}
+input,select{border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;background:#fff}
+.sizes{display:flex;flex-wrap:wrap;gap:10px}.sizes label{flex-direction:row;align-items:center}.sizes input{width:auto}
+.row{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;flex-wrap:wrap}
+.row img{width:70px;height:70px;object-fit:cover;border-radius:8px}.row>div{flex:1;min-width:150px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.summary{background:var(--beige)}#err,.err{color:#b32d1e;font-weight:700}
+@media(max-width:600px){form{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr;gap:10px}.card div{padding:9px}nav a{font-size:.8rem}nav{gap:10px}}
+@media(max-width:360px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a class="logo" href="#">Mir<b>la</b></a>
+<nav><a href="#">الرئيسية</a><a href="#shop">المتجر</a><button class="btn ghost" data-admin>⚙</button></nav></div></header>
+<section class="hero"><div class="wrap"><h1>أناقة تبدأ من خطواتك</h1><p>أحذية عصرية ومريحة من Mirla</p><a href="#shop"><button class="btn">تسوق الآن</button></a></div></section>
+<main class="wrap" id="shop"><h2>تشكيلتنا</h2><div class="grid" id="grid"></div></main>
+<footer><div>© Mirla</div><button data-admin>إدارة المتجر</button></footer>
+
+<dialog id="order"><button class="x">×</button><h3>إتمام الطلب</h3>
+<div class="row summary"><img id="oImg" alt=""><div><b id="oName"></b><div class="price" id="oPrice"></div><div>المجموع: <b id="oTotal"></b></div></div></div>
+<form id="oForm">
+<label>المقاس<select name="size" required></select></label>
+<label>الكمية<input name="qty" type="number" min="1" max="10" value="1" required></label>
+<label>الاسم<input name="first" required></label>
+<label>اللقب<input name="last" required></label>
+<label>رقم الهاتف<input name="phone" type="tel" placeholder="0XXXXXXXXX" required></label>
+<label>الولاية<select name="wilaya" required></select></label>
+<label>البلدية<input name="commune" required></label>
+<label>العنوان الكامل<input name="address" required></label>
+<div class="full err" id="oErr"></div>
+<button class="btn full">تأكيد الطلب</button></form></dialog>
+
+<dialog id="thanks"><button class="x">×</button><h2>✓ شكراً لك</h2><p style="text-align:center">تم استلام طلبك بنجاح، وسنتصل بك قريباً.<br>رقم الطلب: <b id="ref"></b></p></dialog>
+
+<dialog id="admin"><button class="x">×</button><h3>إدارة المتجر</h3>
+<form id="login"><label class="full">كلمة المرور<input type="password" id="pass" required></label><div class="full err" id="lErr"></div><button class="btn full">دخول</button></form>
+<div id="panel" hidden>
+<div class="tabs"><button class="btn" data-tab="pTab">المنتجات</button><button class="btn" data-tab="rTab">الطلبات (<span id="count">0</span>)</button><button class="btn ghost" id="publish">⬇ تنزيل نسخة النشر</button></div>
+<div id="pTab">
+<form id="pForm">
+<label>رفع صورة<input type="file" id="file" accept="image/*"></label>
+<label>أو رابط الصورة<input id="url" type="url" placeholder="https://"></label>
+<label>اسم الحذاء<input id="name" required></label>
+<label>السعر (د.ج)<input id="price" type="number" min="1" required></label>
+<div class="full">المقاسات<div class="sizes" id="sizes"></div></div>
+<button class="btn" id="save">إضافة المنتج</button><button type="button" class="btn ghost" id="cancel">إلغاء / تفريغ</button>
+</form><div id="list"></div></div>
+<div id="rTab" hidden><p id="note"></p><div id="orders"></div></div>
+</div></dialog>
+
+<script type="application/json" id="seed">null</script>
+<script>
+/* ====== الإعدادات ====== */
+const ADMIN_PASSWORD = '1234';
+const ORDER_ENDPOINT = ''; // ضع هنا رابط Google Apps Script لاستقبال طلبات الزبائن
+const PRISTINE = document.documentElement.outerHTML; // نسخة نظيفة للنشر
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => Number(n).toLocaleString('fr-FR') + ' د.ج';
+const SIZES = [36,37,38,39,40,41,42,43,44];
+const WILAYAS = 'أدرار,الشلف,الأغواط,أم البواقي,باتنة,بجاية,بسكرة,بشار,البليدة,البويرة,تمنراست,تبسة,تلمسان,تيارت,تيزي وزو,الجزائر,الجلفة,جيجل,سطيف,سعيدة,سكيكدة,سيدي بلعباس,عنابة,قالمة,قسنطينة,المدية,مستغانم,المسيلة,معسكر,ورقلة,وهران,البيض,إليزي,برج بوعريريج,بومرداس,الطارف,تندوف,تيسمسيلت,الوادي,خنشلة,سوق أهراس,تيبازة,ميلة,عين الدفلى,النعامة,عين تموشنت,غرداية,غليزان,تيميمون,برج باجي مختار,أولاد جلال,بني عباس,عين صالح,عين قزام,تقرت,جانت,المغير,المنيعة'.split(',');
+
+const art = (bg, body, line) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360"><rect width="480" height="360" fill="${bg}"/><path d="M40 240H444Q450 285 395 288H80Q35 280 40 240Z" fill="${line}"/><path d="M64 240Q60 165 115 160L200 142Q250 95 315 102Q405 110 420 240Z" fill="${body}" stroke="${line}" stroke-width="7"/><path d="M118 222Q230 215 325 140" fill="none" stroke="#b58b5a" stroke-width="13"/><path d="M235 133l34-20M255 152l35-20M273 172l37-20" stroke="${line}" stroke-width="6"/></svg>`);
+const DEMO = [
+ {id:'d1',name:'Mirla كلاسيك',price:8900,sizes:SIZES.slice(2),image:art('#f6f1e9','#fff','#14110f')},
+ {id:'d2',name:'Mirla إيربان',price:11500,sizes:SIZES.slice(0,8),image:art('#d9d2c8','#3a322d','#14110f')},
+ {id:'d3',name:'Mirla صحراء',price:7400,sizes:SIZES.slice(3),image:art('#efe7db','#d2b48c','#4a3728')},
+ {id:'d4',name:'Mirla وايت',price:9900,sizes:SIZES.slice(1),image:art('#eeeeec','#f8f5f0','#6b625a')}
+];
+
+function read(k){ try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }
+function write(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { alert('تعذر الحفظ: ذاكرة المتصفح ممتلئة أو معطلة'); return false; } }
+
+const seed = JSON.parse($('#seed').textContent);
+const local = read('mirla_catalog');
+const useLocal = local && (!seed || local.version >= seed.version);
+let products = useLocal ? local.items : seed ? seed.items : DEMO;
+let orders = read('mirla_orders') || [];
+let current, editing = null, image = '', authed = false;
+
+function setProducts(next){
+  if(!write('mirla_catalog', {version:Date.now(), items:next})) return false;
+  products = next; render(); return true;
+}
+function render(){
+  $('#grid').innerHTML = products.map(p => `<article class="card"><img src="${esc(p.image)}" alt="${esc(p.name)}"><div><h3>${esc(p.name)}</h3><span class="price">${money(p.price)}</span><span class="chips">${p.sizes.map(s=>`<span>${+s}</span>`).join('')}</span><button class="btn" data-buy="${esc(p.id)}">اطلب الآن</button></div></article>`).join('') || '<p>لا توجد منتجات حالياً.</p>';
+  $('#list').innerHTML = products.map(p => `<div class="row"><img src="${esc(p.image)}" alt=""><div><b>${esc(p.name)}</b><div>${money(p.price)}</div></div><button class="btn ghost" data-edit="${esc(p.id)}">تعديل</button><button class="btn ghost" data-del="${esc(p.id)}">حذف</button></div>`).join('');
+  $('#count').textContent = orders.length;
+  $('#note').textContent = ORDER_ENDPOINT ? 'طلبات كل الزبائن تصلك في جدول Google Sheets. القائمة هنا تخص هذا الجهاز فقط.' : 'تنبيه: تظهر هنا الطلبات المسجلة على هذا الجهاز فقط.';
+  $('#orders').innerHTML = orders.map(o => `<div class="row"><div><b>${esc(o.ref)}</b> — ${esc(o.date)}<br>${esc(o.product)} | مقاس ${esc(o.size)} | كمية ${esc(o.qty)} | ${money(o.total)}<br>${esc(o.first)} ${esc(o.last)} — <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>${esc(o.wilaya)}، ${esc(o.commune)}، ${esc(o.address)}</div><button class="btn ghost" data-rm="${esc(o.ref)}">حذف</button></div>`).join('') || '<p>لا توجد طلبات.</p>';
+}
+
+/* ====== الطلب ====== */
+const f = $('#oForm');
+f.wilaya.innerHTML = '<option value="">اختر الولاية</option>' + WILAYAS.map((w,i)=>{const v=String(i+1).padStart(2,'0')+' - '+w;return `<option>${v}</option>`}).join('');
+const total = () => $('#oTotal').textContent = money(current.price * Math.max(1, +f.qty.value || 1));
+f.qty.oninput = total;
+f.onsubmit = async e => {
+  e.preventDefault();
+  const d = Object.fromEntries(new FormData(f));
+  for(const k in d) d[k] = d[k].trim();
+  d.phone = d.phone.replace(/[\s-]/g,'');
+  const err = $('#oErr'); err.textContent = '';
+  if(Object.values(d).some(v=>!v)) return err.textContent = 'يرجى ملء جميع الحقول';
+  if(!/^(0[567]\d{8}|0[234]\d{7})$/.test(d.phone)) return err.textContent = 'رقم الهاتف غير صحيح';
+  const order = {...d, ref:'MR-'+Date.now().toString(36).toUpperCase(), date:new Date().toLocaleString('fr-FR'), product:current.name, total:current.price*d.qty};
+  const btn = f.querySelector('button'); btn.disabled = true;
+  try {
+    if(ORDER_ENDPOINT){
+      const res = await fetch(ORDER_ENDPOINT, {method:'POST', body:JSON.stringify(order)});
+      if(!(await res.json()).ok) throw 0;
+    }
+    orders.unshift(order);
+    if(!write('mirla_orders', orders) && !ORDER_ENDPOINT){ orders.shift(); throw 0; }
+    render(); f.reset(); $('#order').close(); $('#ref').textContent = order.ref; $('#thanks').showModal();
+  } catch { err.textContent = 'تعذر إرسال الطلب، حاول مرة أخرى'; }
+  finally { btn.disabled = false; }
+};
+
+/* ====== الإدارة ====== */
+$('#sizes').innerHTML = SIZES.map(s=>`<label><input type="checkbox" value="${s}">${s}</label>`).join('');
+function resetForm(){ $('#pForm').reset(); editing = null; image = ''; $('#save').textContent = 'إضافة المنتج'; }
+$('#cancel').onclick = resetForm;
+$('#login').onsubmit = e => {
+  e.preventDefault();
+  if($('#pass').value !== ADMIN_PASSWORD) return $('#lErr').textContent = 'كلمة المرور غير صحيحة';
+  authed = true; $('#login').hidden = true; $('#panel').hidden = false;
+};
+$('#file').onchange = e => {
+  const file = e.target.files[0]; if(!file) return;
+  const img = new Image(), u = URL.createObjectURL(file);
+  $('#save').disabled = true;
+  img.onload = () => { // تصغير الصورة لتوفير الذاكرة
+    const k = Math.min(1, 800/Math.max(img.width,img.height)), c = document.createElement('canvas');
+    c.width = img.width*k; c.height = img.height*k;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(img,0,0,c.width,c.height);
+    image = c.toDataURL('image/jpeg',.8); URL.revokeObjectURL(u); $('#save').disabled = false;
+  };
+  img.onerror = () => { alert('صيغة الصورة غير مدعومة'); e.target.value=''; $('#save').disabled = false; };
+  img.src = u;
+};
+$('#pForm').onsubmit = e => {
+  e.preventDefault();
+  const sizes = [...document.querySelectorAll('#sizes input:checked')].map(i=>+i.value);
+  const src = $('#url').value.trim() || image;
+  const name = $('#name').value.trim();
+  if(!src || !name || !sizes.length) return alert('أضف الصورة والاسم ومقاساً واحداً على الأقل');
+  const p = {id:editing || 'p'+Date.now(), name, price:+$('#price').value, sizes, image:src};
+  if(setProducts(editing ? products.map(x=>x.id===editing?p:x) : [p,...products])) resetForm();
+};
+$('#publish').onclick = () => {
+  const data = JSON.stringify({version:Date.now(), items:products}).replace(/</g,'\\u003c');
+  const page = '<!DOCTYPE html>\n' + PRISTINE.replace(/(<script type="application\/json" id="seed">)[\s\S]*?(<\/script>)/, (m,a,b)=>a+data+b) + '</body></html>';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([page],{type:'text/html'})); a.download = 'index.html'; a.click();
+};
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if(!t) return;
+  const d = t.dataset;
+  if(t.className === 'x') t.closest('dialog').close();
+  if('admin' in d){ $('#login').hidden = authed; $('#panel').hidden = !authed; $('#admin').showModal(); }
+  if(d.tab){ $('#pTab').hidden = d.tab!=='pTab'; $('#rTab').hidden = d.tab!=='rTab'; }
+  if(d.buy){
+    current = products.find(p=>p.id===d.buy); f.reset(); $('#oErr').textContent='';
+    $('#oImg').src = current.image; $('#oName').textContent = current.name; $('#oPrice').textContent = money(current.price);
+    f.size.innerHTML = current.sizes.map(s=>`<option>${+s}</option>`).join(''); total(); $('#order').showModal();
+  }
+  if(d.del && confirm('حذف المنتج؟')){ setProducts(products.filter(p=>p.id!==d.del)); resetForm(); }
+  if(d.edit){
+    const p = products.find(x=>x.id===d.edit); resetForm(); editing = p.id; image = p.image;
+    $('#name').value = p.name; $('#price').value = p.price; $('#save').textContent = 'حفظ التعديل';
+    document.querySelectorAll('#sizes input').forEach(i=>i.checked = p.sizes.includes(+i.value));
+    $('#pForm').scrollIntoView();
+  }
+  if(d.rm && confirm('حذف الطلب؟')){ orders = orders.filter(o=>o.ref!==d.rm); write('mirla_orders',orders); render(); }
+});
+render();
+</script>
+</body>
+</html>
