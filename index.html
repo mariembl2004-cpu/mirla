@@ -73,7 +73,7 @@ input,select{border:1px solid var(--line);border-radius:10px;padding:10px;width:
 <dialog id="thanks"><button class="x">×</button><h2>✓ شكراً لك</h2><p style="text-align:center">تم استلام طلبك بنجاح، وسنتصل بك قريباً.<br>رقم الطلب: <b id="ref"></b></p></dialog>
 
 <dialog id="admin"><button class="x">×</button><h3>إدارة المتجر</h3>
-<form id="login"><label class="full">كلمة المرور<input type="password" id="pass" required></label><div class="full err" id="lErr"></div><button class="btn full">دخول</button></form>
+<form id="login"><label class="full">كلمة مرور الإدارة<input type="password" id="pass" required></label><label class="full" id="apiKeyLabel" hidden>مفتاح الإدارة في Google Apps Script<input type="password" id="apiKey"></label><div class="full err" id="lErr"></div><button class="btn full">دخول</button></form>
 <div id="panel" hidden>
 <div class="tabs"><button class="btn" data-tab="pTab">المنتجات</button><button class="btn" data-tab="rTab">الطلبات (<span id="count">0</span>)</button><button class="btn ghost" id="publish">⬇ تنزيل نسخة النشر</button></div>
 <div id="pTab">
@@ -95,7 +95,7 @@ input,select{border:1px solid var(--line);border-radius:10px;padding:10px;width:
 <script>
 /* ====== الإعدادات ====== */
 const ADMIN_PASSWORD = '1234';
-const ORDER_ENDPOINT = ''; // ضع هنا رابط Google Apps Script لاستقبال طلبات الزبائن
+const SHEETS_API_URL = ''; // أضف رابط نشر Google Apps Script هنا بعد إنشائه
 const WHATSAPP_NUMBER = '213542566187';
 const PRISTINE = document.documentElement.outerHTML; // نسخة نظيفة للنشر
 
@@ -124,11 +124,45 @@ const local = read('mirla_catalog');
 const useLocal = local && (!seed || local.version >= seed.version);
 let products = useLocal ? local.items : seed ? seed.items : DEMO;
 let orders = read('mirla_orders') || [];
-let current, editing = null, images = [], activeCategory = 'all', authed = false;
+let current, editing = null, images = [], activeCategory = 'all', authed = false, adminKey = '';
 
 function setProducts(next){
   if(!write('mirla_catalog', {version:Date.now(), items:next})) return false;
   products = next; render(); return true;
+}
+function getSheetProducts(){
+  return new Promise((resolve,reject) => {
+    const callback = `mirlaJsonp${Date.now()}${Math.random().toString(36).slice(2)}`;
+    const script = document.createElement('script');
+    const timer = setTimeout(() => finish(new Error('انتهت مهلة الاتصال بجدول المنتجات')), 15000);
+    function finish(error, result){
+      clearTimeout(timer);
+      delete window[callback];
+      script.remove();
+      error ? reject(error) : resolve(result);
+    }
+    window[callback] = result => finish(null,result);
+    script.onerror = () => finish(new Error('تعذر تحميل المنتجات من Google Sheets'));
+    script.src = `${SHEETS_API_URL}?callback=${callback}&_=${Date.now()}`;
+    document.head.appendChild(script);
+  });
+}
+async function loadSheetProducts(){
+  if(!SHEETS_API_URL) return;
+  const result = await getSheetProducts();
+  if(!result.ok || !Array.isArray(result.products)) throw new Error(result.error || 'تعذر قراءة المنتجات');
+  products = result.products;
+  write('mirla_catalog', {version:Date.now(),items:products});
+  render();
+}
+async function sendSheetRequest(payload){
+  if(!SHEETS_API_URL) throw new Error('لم يتم إعداد رابط Google Apps Script');
+  await fetch(SHEETS_API_URL, {
+    method:'POST',
+    mode:'no-cors',
+    headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body:JSON.stringify({...payload,key:adminKey})
+  });
 }
 function render(){
   const visible = activeCategory === 'all' ? products : products.filter(p => (p.category || 'shoes') === activeCategory);
@@ -139,7 +173,7 @@ function render(){
   }).join('') || '<p>لا توجد منتجات حالياً.</p>';
   $('#list').innerHTML = products.map(p => `<div class="row"><img src="${esc(p.image)}" alt=""><div><b>${esc(p.name)}</b><div>${money(p.price)}</div></div><button class="btn ghost" data-edit="${esc(p.id)}">تعديل</button><button class="btn ghost" data-del="${esc(p.id)}">حذف</button></div>`).join('');
   $('#count').textContent = orders.length;
-  $('#note').textContent = 'تُرسل الطلبات الجديدة إلى واتساب المتجر ولا تُحفظ في هذه القائمة.';
+  $('#note').textContent = SHEETS_API_URL ? 'تُحفظ الطلبات في ورقة Orders في Google Sheets، ثم تُرسل تفاصيلها عبر واتساب.' : 'تُرسل الطلبات إلى واتساب المتجر. اربطي Google Sheets لحفظها ومشاركة المنتجات.';
   $('#orders').innerHTML = orders.map(o => `<div class="row"><div><b>${esc(o.ref)}</b> — ${esc(o.date)}<br>${esc(o.product)} | مقاس ${esc(o.size)} | كمية ${esc(o.qty)} | ${money(o.total)}<br>${esc(o.first)} ${esc(o.last)} — <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>${esc(o.wilaya)}، ${esc(o.commune)}، ${esc(o.address)}</div><button class="btn ghost" data-rm="${esc(o.ref)}">حذف</button></div>`).join('') || '<p>لا توجد طلبات.</p>';
 }
 
@@ -159,10 +193,7 @@ f.onsubmit = async e => {
   const order = {...d, ref:'MR-'+Date.now().toString(36).toUpperCase(), date:new Date().toLocaleString('fr-FR'), product:current.name, category:current.category || 'shoes', total:current.price*d.qty};
   const btn = f.querySelector('button'); btn.disabled = true;
   try {
-    if(ORDER_ENDPOINT){
-      const res = await fetch(ORDER_ENDPOINT, {method:'POST', body:JSON.stringify(order)});
-      if(!(await res.json()).ok) throw 0;
-    }
+    if(SHEETS_API_URL) await sendSheetRequest({action:'saveOrder',order});
     const message = [
       'طلب جديد من متجر Mirla',
       `رقم الطلب: ${order.ref}`,
@@ -196,8 +227,11 @@ $('#category').onchange = e => renderAdminSizes(e.target.value);
 $('#login').onsubmit = e => {
   e.preventDefault();
   if($('#pass').value !== ADMIN_PASSWORD) return $('#lErr').textContent = 'كلمة المرور غير صحيحة';
+  adminKey = SHEETS_API_URL ? $('#apiKey').value.trim() : '';
+  if(SHEETS_API_URL && !adminKey) return $('#lErr').textContent = 'أدخلي مفتاح الإدارة الذي ضبطته في Google Apps Script';
   authed = true; $('#login').hidden = true; $('#panel').hidden = false;
 };
+$('#apiKeyLabel').hidden = !SHEETS_API_URL;
 function readImage(file){
   return new Promise((resolve,reject) => {
     const img = new Image(), u = URL.createObjectURL(file);
@@ -222,7 +256,7 @@ $('#file').onchange = async e => {
   catch { alert('تعذر قراءة إحدى الصور. اختاري صوراً بصيغة مدعومة.'); }
   finally { e.target.value = ''; $('#save').disabled = false; }
 };
-$('#pForm').onsubmit = e => {
+$('#pForm').onsubmit = async e => {
   e.preventDefault();
   const category = $('#category').value;
   const sizes = [...document.querySelectorAll('#sizes input:checked')].map(i=>category === 'clothes' ? i.value : +i.value);
@@ -233,7 +267,19 @@ $('#pForm').onsubmit = e => {
   const colors = [...new Set($('#colors').value.split(/[،,]/).map(c=>c.trim()).filter(Boolean))];
   if(!productPhotos.length || !name || !sizes.length) return alert('أضيفي صورة واسم المنتج ومقاساً واحداً على الأقل');
   const p = {id:editing || 'p'+Date.now(), name, category, price:+$('#price').value, sizes, colors, images:productPhotos, image:productPhotos[0]};
-  if(setProducts(editing ? products.map(x=>x.id===editing?p:x) : [p,...products])) resetForm();
+  const btn = $('#save'); btn.disabled = true;
+  try {
+    if(SHEETS_API_URL){
+      await sendSheetRequest({action:'saveProduct',product:p});
+      await loadSheetProducts();
+      if(!products.some(x=>x.id===p.id)) throw new Error('لم يظهر المنتج في جدول Google Sheets بعد الحفظ');
+    } else if(!setProducts(editing ? products.map(x=>x.id===editing?p:x) : [p,...products])) {
+      return;
+    }
+    resetForm();
+  } catch(error) {
+    alert(`تعذر حفظ المنتج في Google Sheets: ${error.message}`);
+  } finally { btn.disabled = false; }
 };
 $('#publish').onclick = () => {
   const data = JSON.stringify({version:Date.now(), items:products}).replace(/</g,'\\u003c');
@@ -273,7 +319,20 @@ document.addEventListener('click', e => {
     f.color.required = colors.length > 0;
     $('#colorField').hidden = colors.length === 0;
   }
-  if(d.del && confirm('حذف المنتج؟')){ setProducts(products.filter(p=>p.id!==d.del)); resetForm(); }
+  if(d.del && confirm('حذف المنتج؟')){
+    if(!SHEETS_API_URL){ setProducts(products.filter(p=>p.id!==d.del)); resetForm(); }
+    else {
+      t.disabled = true;
+      sendSheetRequest({action:'deleteProduct',id:d.del})
+        .then(loadSheetProducts)
+        .then(() => {
+          if(products.some(p=>p.id===d.del)) throw new Error('لم يتم حذف المنتج من Google Sheets');
+          resetForm();
+        })
+        .catch(error => alert(`تعذر حذف المنتج: ${error.message}`))
+        .finally(() => { t.disabled = false; });
+    }
+  }
   if(d.edit){
     const p = products.find(x=>x.id===d.edit); resetForm(); editing = p.id; images = productImages(p).slice(); updateImagePreview();
     $('#name').value = p.name; $('#price').value = p.price; $('#save').textContent = 'حفظ التعديل';
@@ -285,6 +344,12 @@ document.addEventListener('click', e => {
   if(d.rm && confirm('حذف الطلب؟')){ orders = orders.filter(o=>o.ref!==d.rm); write('mirla_orders',orders); render(); }
 });
 render();
+if(SHEETS_API_URL){
+  loadSheetProducts().catch(error => {
+    console.error(error);
+    $('#grid').innerHTML = '<p>تعذر تحميل المنتجات من جدول المتجر. تحققي من نشر Apps Script وإتاحته.</p>';
+  });
+}
 </script>
 </body>
 </html>
