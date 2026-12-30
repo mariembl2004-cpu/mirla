@@ -41,6 +41,8 @@ input,select{border:1px solid var(--line);border-radius:10px;padding:10px;width:
 .row{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;flex-wrap:wrap}
 .row img{width:70px;height:70px;object-fit:cover;border-radius:8px}.row>div{flex:1;min-width:150px}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.category-tabs{display:flex;justify-content:center;gap:8px;margin:10px 0 22px}
+.category-tabs button{min-width:150px}
 .summary{background:var(--beige)}#err,.err{color:#b32d1e;font-weight:700}
 @media(max-width:600px){form{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr;gap:10px}.card div{padding:9px}nav a{font-size:.8rem}nav{gap:10px}}
 @media(max-width:360px){.grid{grid-template-columns:1fr}}
@@ -50,7 +52,7 @@ input,select{border:1px solid var(--line);border-radius:10px;padding:10px;width:
 <header><div class="wrap"><a class="logo" href="#">Mir<b>la</b></a>
 <nav><a href="#">الرئيسية</a><a href="#shop">المتجر</a><button class="btn ghost" data-admin>⚙</button></nav></div></header>
 <section class="hero"><div class="wrap"><h1>أناقة تبدأ من خطواتك</h1><p>أحذية عصرية ومريحة من Mirla</p><a href="#shop"><button class="btn">تسوق الآن</button></a></div></section>
-<main class="wrap" id="shop"><h2>تشكيلتنا</h2><div class="grid" id="grid"></div></main>
+<main class="wrap" id="shop"><h2>تشكيلتنا</h2><div class="category-tabs" id="categoryTabs"><button class="btn ghost" data-category="all">الكل</button><button class="btn ghost" data-category="shoes">الأحذية</button><button class="btn ghost" data-category="clothes">ملابس نسائية</button></div><div class="grid" id="grid"></div></main>
 <footer><div>© Mirla</div><button data-admin>إدارة المتجر</button></footer>
 
 <dialog id="order"><button class="x">×</button><h3>إتمام الطلب</h3>
@@ -79,8 +81,9 @@ input,select{border:1px solid var(--line);border-radius:10px;padding:10px;width:
 <label class="full">صور المنتج (يمكن اختيار عدة صور)<input type="file" id="file" accept="image/*" multiple></label>
 <div id="imagePreview" class="full image-preview"></div>
 <label class="full">إضافة رابط صورة<input id="url" type="url" placeholder="https://"></label>
-<label>اسم الحذاء<input id="name" required></label>
+<label>اسم المنتج<input id="name" required></label>
 <label>السعر (د.ج)<input id="price" type="number" min="1" required></label>
+<label class="full">نوع المنتج<select id="category"><option value="shoes">أحذية</option><option value="clothes">ملابس نسائية</option></select></label>
 <div class="full">المقاسات<div class="sizes" id="sizes"></div></div>
 <label class="full">الألوان المتوفرة (افصلي بينها بفاصلة)<input id="colors" placeholder="أسود، أبيض، بني"></label>
 <button class="btn" id="save">إضافة المنتج</button><button type="button" class="btn ghost" id="cancel">إلغاء / تفريغ</button>
@@ -101,14 +104,16 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const money = n => Number(n).toLocaleString('fr-FR') + ' د.ج';
 const productImages = p => Array.isArray(p.images) && p.images.length ? p.images : p.image ? [p.image] : [];
 const SIZES = [36,37,38,39,40,41,42,43,44];
+const CLOTHING_SIZES = ['XS','S','M','L','XL','XXL','3XL','4XL'];
+const categoryName = c => c === 'clothes' ? 'ملابس نسائية' : 'أحذية';
 const WILAYAS = 'أدرار,الشلف,الأغواط,أم البواقي,باتنة,بجاية,بسكرة,بشار,البليدة,البويرة,تمنراست,تبسة,تلمسان,تيارت,تيزي وزو,الجزائر,الجلفة,جيجل,سطيف,سعيدة,سكيكدة,سيدي بلعباس,عنابة,قالمة,قسنطينة,المدية,مستغانم,المسيلة,معسكر,ورقلة,وهران,البيض,إليزي,برج بوعريريج,بومرداس,الطارف,تندوف,تيسمسيلت,الوادي,خنشلة,سوق أهراس,تيبازة,ميلة,عين الدفلى,النعامة,عين تموشنت,غرداية,غليزان,تيميمون,برج باجي مختار,أولاد جلال,بني عباس,عين صالح,عين قزام,تقرت,جانت,المغير,المنيعة'.split(',');
 
 const art = (bg, body, line) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360"><rect width="480" height="360" fill="${bg}"/><path d="M40 240H444Q450 285 395 288H80Q35 280 40 240Z" fill="${line}"/><path d="M64 240Q60 165 115 160L200 142Q250 95 315 102Q405 110 420 240Z" fill="${body}" stroke="${line}" stroke-width="7"/><path d="M118 222Q230 215 325 140" fill="none" stroke="#b58b5a" stroke-width="13"/><path d="M235 133l34-20M255 152l35-20M273 172l37-20" stroke="${line}" stroke-width="6"/></svg>`);
 const DEMO = [
- {id:'d1',name:'Mirla كلاسيك',price:8900,sizes:SIZES.slice(2),image:art('#f6f1e9','#fff','#14110f')},
- {id:'d2',name:'Mirla إيربان',price:11500,sizes:SIZES.slice(0,8),image:art('#d9d2c8','#3a322d','#14110f')},
- {id:'d3',name:'Mirla صحراء',price:7400,sizes:SIZES.slice(3),image:art('#efe7db','#d2b48c','#4a3728')},
- {id:'d4',name:'Mirla وايت',price:9900,sizes:SIZES.slice(1),image:art('#eeeeec','#f8f5f0','#6b625a')}
+ {id:'d1',name:'Mirla كلاسيك',category:'shoes',price:8900,sizes:SIZES.slice(2),image:art('#f6f1e9','#fff','#14110f')},
+ {id:'d2',name:'Mirla إيربان',category:'shoes',price:11500,sizes:SIZES.slice(0,8),image:art('#d9d2c8','#3a322d','#14110f')},
+ {id:'d3',name:'Mirla صحراء',category:'shoes',price:7400,sizes:SIZES.slice(3),image:art('#efe7db','#d2b48c','#4a3728')},
+ {id:'d4',name:'Mirla وايت',category:'shoes',price:9900,sizes:SIZES.slice(1),image:art('#eeeeec','#f8f5f0','#6b625a')}
 ];
 
 function read(k){ try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }
@@ -119,17 +124,18 @@ const local = read('mirla_catalog');
 const useLocal = local && (!seed || local.version >= seed.version);
 let products = useLocal ? local.items : seed ? seed.items : DEMO;
 let orders = read('mirla_orders') || [];
-let current, editing = null, images = [], authed = false;
+let current, editing = null, images = [], activeCategory = 'all', authed = false;
 
 function setProducts(next){
   if(!write('mirla_catalog', {version:Date.now(), items:next})) return false;
   products = next; render(); return true;
 }
 function render(){
-  $('#grid').innerHTML = products.map(p => {
+  const visible = activeCategory === 'all' ? products : products.filter(p => (p.category || 'shoes') === activeCategory);
+  $('#grid').innerHTML = visible.map(p => {
     const pics = productImages(p);
     const colors = Array.isArray(p.colors) ? p.colors : [];
-    return `<article class="card"><img class="main-image" src="${esc(pics[0] || '')}" alt="${esc(p.name)}">${pics.length > 1 ? `<div class="gallery-thumbs">${pics.map((src,i)=>`<button type="button" class="${i===0?'active':''}" data-gallery="${esc(p.id)}" data-gallery-index="${i}" aria-label="عرض الصورة ${i+1}"><img src="${esc(src)}" alt=""></button>`).join('')}</div>` : ''}<div><h3>${esc(p.name)}</h3><span class="price">${money(p.price)}</span><span class="chips">${p.sizes.map(s=>`<span>${+s}</span>`).join('')}</span>${colors.length ? `<span class="chips">${colors.map(c=>`<span>${esc(c)}</span>`).join('')}</span>` : ''}<button class="btn" data-buy="${esc(p.id)}">اطلب الآن</button></div></article>`;
+    return `<article class="card"><img class="main-image" src="${esc(pics[0] || '')}" alt="${esc(p.name)}">${pics.length > 1 ? `<div class="gallery-thumbs">${pics.map((src,i)=>`<button type="button" class="${i===0?'active':''}" data-gallery="${esc(p.id)}" data-gallery-index="${i}" aria-label="عرض الصورة ${i+1}"><img src="${esc(src)}" alt=""></button>`).join('')}</div>` : ''}<div><h3>${esc(p.name)}</h3><span class="chips"><span>${categoryName(p.category)}</span></span><span class="price">${money(p.price)}</span><span class="chips">${p.sizes.map(s=>`<span>${esc(s)}</span>`).join('')}</span>${colors.length ? `<span class="chips">${colors.map(c=>`<span>${esc(c)}</span>`).join('')}</span>` : ''}<button class="btn" data-buy="${esc(p.id)}">اطلب الآن</button></div></article>`;
   }).join('') || '<p>لا توجد منتجات حالياً.</p>';
   $('#list').innerHTML = products.map(p => `<div class="row"><img src="${esc(p.image)}" alt=""><div><b>${esc(p.name)}</b><div>${money(p.price)}</div></div><button class="btn ghost" data-edit="${esc(p.id)}">تعديل</button><button class="btn ghost" data-del="${esc(p.id)}">حذف</button></div>`).join('');
   $('#count').textContent = orders.length;
@@ -150,7 +156,7 @@ f.onsubmit = async e => {
   const err = $('#oErr'); err.textContent = '';
   if(Object.values(d).some(v=>!v)) return err.textContent = 'يرجى ملء جميع الحقول';
   if(!/^(0[567]\d{8}|0[234]\d{7})$/.test(d.phone)) return err.textContent = 'رقم الهاتف غير صحيح';
-  const order = {...d, ref:'MR-'+Date.now().toString(36).toUpperCase(), date:new Date().toLocaleString('fr-FR'), product:current.name, total:current.price*d.qty};
+  const order = {...d, ref:'MR-'+Date.now().toString(36).toUpperCase(), date:new Date().toLocaleString('fr-FR'), product:current.name, category:current.category || 'shoes', total:current.price*d.qty};
   const btn = f.querySelector('button'); btn.disabled = true;
   try {
     if(ORDER_ENDPOINT){
@@ -161,6 +167,7 @@ f.onsubmit = async e => {
       'طلب جديد من متجر Mirla',
       `رقم الطلب: ${order.ref}`,
       `المنتج: ${order.product}`,
+      `القسم: ${categoryName(order.category)}`,
       `المقاس: ${order.size}`,
       ...(order.color ? [`اللون: ${order.color}`] : []),
       `الكمية: ${order.qty}`,
@@ -175,12 +182,17 @@ f.onsubmit = async e => {
 };
 
 /* ====== الإدارة ====== */
-$('#sizes').innerHTML = SIZES.map(s=>`<label><input type="checkbox" value="${s}">${s}</label>`).join('');
+function renderAdminSizes(category, selected=[]){
+  const sizes = category === 'clothes' ? CLOTHING_SIZES : SIZES;
+  $('#sizes').innerHTML = sizes.map(s=>`<label><input type="checkbox" value="${esc(s)}"${selected.map(String).includes(String(s))?' checked':''}>${esc(s)}</label>`).join('');
+}
+renderAdminSizes('shoes');
 function updateImagePreview(){
   $('#imagePreview').innerHTML = images.map((src,i)=>`<div class="image-preview-item"><img src="${esc(src)}" alt="صورة المنتج ${i+1}"><button type="button" class="btn ghost" data-remove-image="${i}">إزالة</button></div>`).join('');
 }
-function resetForm(){ $('#pForm').reset(); editing = null; images = []; updateImagePreview(); $('#save').textContent = 'إضافة المنتج'; }
+function resetForm(){ $('#pForm').reset(); editing = null; images = []; updateImagePreview(); $('#category').value='shoes'; renderAdminSizes('shoes'); $('#save').textContent = 'إضافة المنتج'; }
 $('#cancel').onclick = resetForm;
+$('#category').onchange = e => renderAdminSizes(e.target.value);
 $('#login').onsubmit = e => {
   e.preventDefault();
   if($('#pass').value !== ADMIN_PASSWORD) return $('#lErr').textContent = 'كلمة المرور غير صحيحة';
@@ -212,14 +224,15 @@ $('#file').onchange = async e => {
 };
 $('#pForm').onsubmit = e => {
   e.preventDefault();
-  const sizes = [...document.querySelectorAll('#sizes input:checked')].map(i=>+i.value);
+  const category = $('#category').value;
+  const sizes = [...document.querySelectorAll('#sizes input:checked')].map(i=>category === 'clothes' ? i.value : +i.value);
   const productPhotos = [...images];
   const url = $('#url').value.trim();
   if(url && !productPhotos.includes(url)) productPhotos.push(url);
   const name = $('#name').value.trim();
   const colors = [...new Set($('#colors').value.split(/[،,]/).map(c=>c.trim()).filter(Boolean))];
   if(!productPhotos.length || !name || !sizes.length) return alert('أضيفي صورة واسم المنتج ومقاساً واحداً على الأقل');
-  const p = {id:editing || 'p'+Date.now(), name, price:+$('#price').value, sizes, colors, images:productPhotos, image:productPhotos[0]};
+  const p = {id:editing || 'p'+Date.now(), name, category, price:+$('#price').value, sizes, colors, images:productPhotos, image:productPhotos[0]};
   if(setProducts(editing ? products.map(x=>x.id===editing?p:x) : [p,...products])) resetForm();
 };
 $('#publish').onclick = () => {
@@ -235,6 +248,11 @@ document.addEventListener('click', e => {
   if(t.className === 'x') t.closest('dialog').close();
   if('admin' in d){ $('#login').hidden = authed; $('#panel').hidden = !authed; $('#admin').showModal(); }
   if(d.tab){ $('#pTab').hidden = d.tab!=='pTab'; $('#rTab').hidden = d.tab!=='rTab'; }
+  if(d.category){
+    activeCategory = d.category;
+    document.querySelectorAll('[data-category]').forEach(b=>b.classList.toggle('ghost', b.dataset.category!==activeCategory));
+    render();
+  }
   if(d.gallery !== undefined){
     const p = products.find(x=>x.id===d.gallery), src = p && productImages(p)[+d.galleryIndex];
     if(src){
@@ -260,7 +278,8 @@ document.addEventListener('click', e => {
     const p = products.find(x=>x.id===d.edit); resetForm(); editing = p.id; images = productImages(p).slice(); updateImagePreview();
     $('#name').value = p.name; $('#price').value = p.price; $('#save').textContent = 'حفظ التعديل';
     $('#colors').value = (p.colors || []).join('، ');
-    document.querySelectorAll('#sizes input').forEach(i=>i.checked = p.sizes.includes(+i.value));
+    $('#category').value = p.category || 'shoes';
+    renderAdminSizes(p.category || 'shoes', p.sizes || []);
     $('#pForm').scrollIntoView();
   }
   if(d.rm && confirm('حذف الطلب؟')){ orders = orders.filter(o=>o.ref!==d.rm); write('mirla_orders',orders); render(); }
