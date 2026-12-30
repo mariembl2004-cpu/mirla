@@ -57,7 +57,7 @@ input,select{border:1px solid var(--line);border-radius:10px;padding:10px;width:
 <label>البلدية<input name="commune" required></label>
 <label>العنوان الكامل<input name="address" required></label>
 <div class="full err" id="oErr"></div>
-<button class="btn full">تأكيد الطلب</button></form></dialog>
+<button class="btn full">إرسال الطلب عبر واتساب</button></form></dialog>
 
 <dialog id="thanks"><button class="x">×</button><h2>✓ شكراً لك</h2><p style="text-align:center">تم استلام طلبك بنجاح، وسنتصل بك قريباً.<br>رقم الطلب: <b id="ref"></b></p></dialog>
 
@@ -82,6 +82,7 @@ input,select{border:1px solid var(--line);border-radius:10px;padding:10px;width:
 /* ====== الإعدادات ====== */
 const ADMIN_PASSWORD = '1234';
 const ORDER_ENDPOINT = ''; // ضع هنا رابط Google Apps Script لاستقبال طلبات الزبائن
+const WHATSAPP_NUMBER = '213542566187';
 const PRISTINE = document.documentElement.outerHTML; // نسخة نظيفة للنشر
 
 const $ = s => document.querySelector(s);
@@ -116,7 +117,7 @@ function render(){
   $('#grid').innerHTML = products.map(p => `<article class="card"><img src="${esc(p.image)}" alt="${esc(p.name)}"><div><h3>${esc(p.name)}</h3><span class="price">${money(p.price)}</span><span class="chips">${p.sizes.map(s=>`<span>${+s}</span>`).join('')}</span><button class="btn" data-buy="${esc(p.id)}">اطلب الآن</button></div></article>`).join('') || '<p>لا توجد منتجات حالياً.</p>';
   $('#list').innerHTML = products.map(p => `<div class="row"><img src="${esc(p.image)}" alt=""><div><b>${esc(p.name)}</b><div>${money(p.price)}</div></div><button class="btn ghost" data-edit="${esc(p.id)}">تعديل</button><button class="btn ghost" data-del="${esc(p.id)}">حذف</button></div>`).join('');
   $('#count').textContent = orders.length;
-  $('#note').textContent = ORDER_ENDPOINT ? 'طلبات كل الزبائن تصلك في جدول Google Sheets. القائمة هنا تخص هذا الجهاز فقط.' : 'تنبيه: تظهر هنا الطلبات المسجلة على هذا الجهاز فقط.';
+  $('#note').textContent = 'تُرسل الطلبات الجديدة إلى واتساب المتجر ولا تُحفظ في هذه القائمة.';
   $('#orders').innerHTML = orders.map(o => `<div class="row"><div><b>${esc(o.ref)}</b> — ${esc(o.date)}<br>${esc(o.product)} | مقاس ${esc(o.size)} | كمية ${esc(o.qty)} | ${money(o.total)}<br>${esc(o.first)} ${esc(o.last)} — <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>${esc(o.wilaya)}، ${esc(o.commune)}، ${esc(o.address)}</div><button class="btn ghost" data-rm="${esc(o.ref)}">حذف</button></div>`).join('') || '<p>لا توجد طلبات.</p>';
 }
 
@@ -140,9 +141,18 @@ f.onsubmit = async e => {
       const res = await fetch(ORDER_ENDPOINT, {method:'POST', body:JSON.stringify(order)});
       if(!(await res.json()).ok) throw 0;
     }
-    orders.unshift(order);
-    if(!write('mirla_orders', orders) && !ORDER_ENDPOINT){ orders.shift(); throw 0; }
-    render(); f.reset(); $('#order').close(); $('#ref').textContent = order.ref; $('#thanks').showModal();
+    const message = [
+      'طلب جديد من متجر Mirla',
+      `رقم الطلب: ${order.ref}`,
+      `المنتج: ${order.product}`,
+      `المقاس: ${order.size}`,
+      `الكمية: ${order.qty}`,
+      `المجموع: ${money(order.total)}`,
+      `الاسم: ${order.first} ${order.last}`,
+      `هاتف الزبون: ${order.phone}`,
+      `العنوان: ${order.wilaya}، ${order.commune}، ${order.address}`
+    ].join('\n');
+    window.location.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
   } catch { err.textContent = 'تعذر إرسال الطلب، حاول مرة أخرى'; }
   finally { btn.disabled = false; }
 };
