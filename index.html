@@ -17,9 +17,16 @@ h2{text-align:center}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:22px;padding-bottom:56px}
 .card{border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
 .card img{width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--beige)}
+.card .gallery-thumbs{display:flex;flex-direction:row;gap:6px;padding:0 10px 10px;overflow-x:auto;flex:none}
+.gallery-thumbs button{flex:none;width:52px;height:44px;padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;cursor:pointer}
+.gallery-thumbs img{width:100%;height:100%;aspect-ratio:auto;object-fit:cover}
 .card div{padding:14px;display:flex;flex-direction:column;gap:8px;flex:1}.card h3{margin:0;font-size:1rem}
 .price{color:var(--accent);font-weight:800}.chips{display:flex;flex-wrap:wrap;gap:4px;flex:1;align-content:start}
 .chips span{font-size:.75rem;border:1px solid var(--line);border-radius:6px;padding:0 7px}
+.image-preview{display:flex;flex-wrap:wrap;gap:8px}
+.image-preview-item{display:flex;flex-direction:column;align-items:center;gap:4px}
+.image-preview-item img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.image-preview-item button{padding:3px 8px;font-size:.75rem}
 button,input,select{font:inherit}
 .btn{background:var(--ink);color:#fff;border:1px solid var(--ink);border-radius:10px;padding:10px 18px;font-weight:700;cursor:pointer}
 .btn:disabled{opacity:.6}.ghost{background:#fff;color:var(--ink);border-color:var(--line)}
@@ -49,6 +56,7 @@ input,select{border:1px solid var(--line);border-radius:10px;padding:10px;width:
 <div class="row summary"><img id="oImg" alt=""><div><b id="oName"></b><div class="price" id="oPrice"></div><div>المجموع: <b id="oTotal"></b></div></div></div>
 <form id="oForm">
 <label>المقاس<select name="size" required></select></label>
+<label id="colorField" hidden>اللون<select name="color"></select></label>
 <label>الكمية<input name="qty" type="number" min="1" max="10" value="1" required></label>
 <label>الاسم<input name="first" required></label>
 <label>اللقب<input name="last" required></label>
@@ -67,11 +75,13 @@ input,select{border:1px solid var(--line);border-radius:10px;padding:10px;width:
 <div class="tabs"><button class="btn" data-tab="pTab">المنتجات</button><button class="btn" data-tab="rTab">الطلبات (<span id="count">0</span>)</button><button class="btn ghost" id="publish">⬇ تنزيل نسخة النشر</button></div>
 <div id="pTab">
 <form id="pForm">
-<label>رفع صورة<input type="file" id="file" accept="image/*"></label>
-<label>أو رابط الصورة<input id="url" type="url" placeholder="https://"></label>
+<label class="full">صور المنتج (يمكن اختيار عدة صور)<input type="file" id="file" accept="image/*" multiple></label>
+<div id="imagePreview" class="full image-preview"></div>
+<label class="full">إضافة رابط صورة<input id="url" type="url" placeholder="https://"></label>
 <label>اسم الحذاء<input id="name" required></label>
 <label>السعر (د.ج)<input id="price" type="number" min="1" required></label>
 <div class="full">المقاسات<div class="sizes" id="sizes"></div></div>
+<label class="full">الألوان المتوفرة (افصلي بينها بفاصلة)<input id="colors" placeholder="أسود، أبيض، بني"></label>
 <button class="btn" id="save">إضافة المنتج</button><button type="button" class="btn ghost" id="cancel">إلغاء / تفريغ</button>
 </form><div id="list"></div></div>
 <div id="rTab" hidden><p id="note"></p><div id="orders"></div></div>
@@ -88,6 +98,7 @@ const PRISTINE = document.documentElement.outerHTML; // نسخة نظيفة لل
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => Number(n).toLocaleString('fr-FR') + ' د.ج';
+const productImages = p => Array.isArray(p.images) && p.images.length ? p.images : p.image ? [p.image] : [];
 const SIZES = [36,37,38,39,40,41,42,43,44];
 const WILAYAS = 'أدرار,الشلف,الأغواط,أم البواقي,باتنة,بجاية,بسكرة,بشار,البليدة,البويرة,تمنراست,تبسة,تلمسان,تيارت,تيزي وزو,الجزائر,الجلفة,جيجل,سطيف,سعيدة,سكيكدة,سيدي بلعباس,عنابة,قالمة,قسنطينة,المدية,مستغانم,المسيلة,معسكر,ورقلة,وهران,البيض,إليزي,برج بوعريريج,بومرداس,الطارف,تندوف,تيسمسيلت,الوادي,خنشلة,سوق أهراس,تيبازة,ميلة,عين الدفلى,النعامة,عين تموشنت,غرداية,غليزان,تيميمون,برج باجي مختار,أولاد جلال,بني عباس,عين صالح,عين قزام,تقرت,جانت,المغير,المنيعة'.split(',');
 
@@ -107,14 +118,18 @@ const local = read('mirla_catalog');
 const useLocal = local && (!seed || local.version >= seed.version);
 let products = useLocal ? local.items : seed ? seed.items : DEMO;
 let orders = read('mirla_orders') || [];
-let current, editing = null, image = '', authed = false;
+let current, editing = null, images = [], authed = false;
 
 function setProducts(next){
   if(!write('mirla_catalog', {version:Date.now(), items:next})) return false;
   products = next; render(); return true;
 }
 function render(){
-  $('#grid').innerHTML = products.map(p => `<article class="card"><img src="${esc(p.image)}" alt="${esc(p.name)}"><div><h3>${esc(p.name)}</h3><span class="price">${money(p.price)}</span><span class="chips">${p.sizes.map(s=>`<span>${+s}</span>`).join('')}</span><button class="btn" data-buy="${esc(p.id)}">اطلب الآن</button></div></article>`).join('') || '<p>لا توجد منتجات حالياً.</p>';
+  $('#grid').innerHTML = products.map(p => {
+    const pics = productImages(p);
+    const colors = Array.isArray(p.colors) ? p.colors : [];
+    return `<article class="card"><img class="main-image" src="${esc(pics[0] || '')}" alt="${esc(p.name)}">${pics.length > 1 ? `<div class="gallery-thumbs">${pics.map((src,i)=>`<button type="button" data-gallery="${esc(p.id)}" data-gallery-index="${i}" aria-label="عرض الصورة ${i+1}"><img src="${esc(src)}" alt=""></button>`).join('')}</div>` : ''}<div><h3>${esc(p.name)}</h3><span class="price">${money(p.price)}</span><span class="chips">${p.sizes.map(s=>`<span>${+s}</span>`).join('')}</span>${colors.length ? `<span class="chips">${colors.map(c=>`<span>${esc(c)}</span>`).join('')}</span>` : ''}<button class="btn" data-buy="${esc(p.id)}">اطلب الآن</button></div></article>`;
+  }).join('') || '<p>لا توجد منتجات حالياً.</p>';
   $('#list').innerHTML = products.map(p => `<div class="row"><img src="${esc(p.image)}" alt=""><div><b>${esc(p.name)}</b><div>${money(p.price)}</div></div><button class="btn ghost" data-edit="${esc(p.id)}">تعديل</button><button class="btn ghost" data-del="${esc(p.id)}">حذف</button></div>`).join('');
   $('#count').textContent = orders.length;
   $('#note').textContent = 'تُرسل الطلبات الجديدة إلى واتساب المتجر ولا تُحفظ في هذه القائمة.';
@@ -146,6 +161,7 @@ f.onsubmit = async e => {
       `رقم الطلب: ${order.ref}`,
       `المنتج: ${order.product}`,
       `المقاس: ${order.size}`,
+      ...(order.color ? [`اللون: ${order.color}`] : []),
       `الكمية: ${order.qty}`,
       `المجموع: ${money(order.total)}`,
       `الاسم: ${order.first} ${order.last}`,
@@ -159,33 +175,49 @@ f.onsubmit = async e => {
 
 /* ====== الإدارة ====== */
 $('#sizes').innerHTML = SIZES.map(s=>`<label><input type="checkbox" value="${s}">${s}</label>`).join('');
-function resetForm(){ $('#pForm').reset(); editing = null; image = ''; $('#save').textContent = 'إضافة المنتج'; }
+function updateImagePreview(){
+  $('#imagePreview').innerHTML = images.map((src,i)=>`<div class="image-preview-item"><img src="${esc(src)}" alt="صورة المنتج ${i+1}"><button type="button" class="btn ghost" data-remove-image="${i}">إزالة</button></div>`).join('');
+}
+function resetForm(){ $('#pForm').reset(); editing = null; images = []; updateImagePreview(); $('#save').textContent = 'إضافة المنتج'; }
 $('#cancel').onclick = resetForm;
 $('#login').onsubmit = e => {
   e.preventDefault();
   if($('#pass').value !== ADMIN_PASSWORD) return $('#lErr').textContent = 'كلمة المرور غير صحيحة';
   authed = true; $('#login').hidden = true; $('#panel').hidden = false;
 };
-$('#file').onchange = e => {
-  const file = e.target.files[0]; if(!file) return;
-  const img = new Image(), u = URL.createObjectURL(file);
+function readImage(file){
+  return new Promise((resolve,reject) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 800/Math.max(img.width,img.height)), c = document.createElement('canvas');
+      c.width = img.width*k; c.height = img.height*k;
+      const x = c.getContext('2d');
+      if(!x){ URL.revokeObjectURL(u); reject(new Error('تعذر تجهيز الصورة')); return; }
+      x.fillStyle = '#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(img,0,0,c.width,c.height);
+      const data = c.toDataURL('image/jpeg',.8);
+      URL.revokeObjectURL(u); resolve(data);
+    };
+    img.onerror = () => { URL.revokeObjectURL(u); reject(new Error('صيغة الصورة غير مدعومة')); };
+    img.src = u;
+  });
+}
+$('#file').onchange = async e => {
+  const files = [...e.target.files]; if(!files.length) return;
   $('#save').disabled = true;
-  img.onload = () => { // تصغير الصورة لتوفير الذاكرة
-    const k = Math.min(1, 800/Math.max(img.width,img.height)), c = document.createElement('canvas');
-    c.width = img.width*k; c.height = img.height*k;
-    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(img,0,0,c.width,c.height);
-    image = c.toDataURL('image/jpeg',.8); URL.revokeObjectURL(u); $('#save').disabled = false;
-  };
-  img.onerror = () => { alert('صيغة الصورة غير مدعومة'); e.target.value=''; $('#save').disabled = false; };
-  img.src = u;
+  try { images.push(...await Promise.all(files.map(readImage))); updateImagePreview(); }
+  catch { alert('تعذر قراءة إحدى الصور. اختاري صوراً بصيغة مدعومة.'); }
+  finally { e.target.value = ''; $('#save').disabled = false; }
 };
 $('#pForm').onsubmit = e => {
   e.preventDefault();
   const sizes = [...document.querySelectorAll('#sizes input:checked')].map(i=>+i.value);
-  const src = $('#url').value.trim() || image;
+  const productPhotos = [...images];
+  const url = $('#url').value.trim();
+  if(url && !productPhotos.includes(url)) productPhotos.push(url);
   const name = $('#name').value.trim();
-  if(!src || !name || !sizes.length) return alert('أضف الصورة والاسم ومقاساً واحداً على الأقل');
-  const p = {id:editing || 'p'+Date.now(), name, price:+$('#price').value, sizes, image:src};
+  const colors = [...new Set($('#colors').value.split(/[،,]/).map(c=>c.trim()).filter(Boolean))];
+  if(!productPhotos.length || !name || !sizes.length) return alert('أضيفي صورة واسم المنتج ومقاساً واحداً على الأقل');
+  const p = {id:editing || 'p'+Date.now(), name, price:+$('#price').value, sizes, colors, images:productPhotos, image:productPhotos[0]};
   if(setProducts(editing ? products.map(x=>x.id===editing?p:x) : [p,...products])) resetForm();
 };
 $('#publish').onclick = () => {
@@ -201,15 +233,26 @@ document.addEventListener('click', e => {
   if(t.className === 'x') t.closest('dialog').close();
   if('admin' in d){ $('#login').hidden = authed; $('#panel').hidden = !authed; $('#admin').showModal(); }
   if(d.tab){ $('#pTab').hidden = d.tab!=='pTab'; $('#rTab').hidden = d.tab!=='rTab'; }
+  if(d.gallery !== undefined){
+    const p = products.find(x=>x.id===d.gallery), src = p && productImages(p)[+d.galleryIndex];
+    if(src) t.closest('.card').querySelector('.main-image').src = src;
+  }
+  if(d.removeImage !== undefined){ images.splice(+d.removeImage,1); updateImagePreview(); }
   if(d.buy){
     current = products.find(p=>p.id===d.buy); f.reset(); $('#oErr').textContent='';
-    $('#oImg').src = current.image; $('#oName').textContent = current.name; $('#oPrice').textContent = money(current.price);
+    $('#oImg').src = productImages(current)[0] || ''; $('#oName').textContent = current.name; $('#oPrice').textContent = money(current.price);
     f.size.innerHTML = current.sizes.map(s=>`<option>${+s}</option>`).join(''); total(); $('#order').showModal();
+    const colors = Array.isArray(current.colors) ? current.colors : [];
+    f.color.innerHTML = colors.length ? '<option value="">اختر اللون</option>' + colors.map(c=>`<option>${esc(c)}</option>`).join('') : '';
+    f.color.disabled = colors.length === 0;
+    f.color.required = colors.length > 0;
+    $('#colorField').hidden = colors.length === 0;
   }
   if(d.del && confirm('حذف المنتج؟')){ setProducts(products.filter(p=>p.id!==d.del)); resetForm(); }
   if(d.edit){
-    const p = products.find(x=>x.id===d.edit); resetForm(); editing = p.id; image = p.image;
+    const p = products.find(x=>x.id===d.edit); resetForm(); editing = p.id; images = productImages(p).slice(); updateImagePreview();
     $('#name').value = p.name; $('#price').value = p.price; $('#save').textContent = 'حفظ التعديل';
+    $('#colors').value = (p.colors || []).join('، ');
     document.querySelectorAll('#sizes input').forEach(i=>i.checked = p.sizes.includes(+i.value));
     $('#pForm').scrollIntoView();
   }
